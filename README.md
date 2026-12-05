@@ -5,10 +5,11 @@ and t:slim X2. It looks for crashes, data races, hangs and failures to recover. 
 under load, with its Bluetooth link broken on purpose. Every finding becomes an issue in this repository.
 
 The one lane built so far runs the driver inside Trio, or inside Loop with `--host loop`, on the iOS Simulator against
-[faketandem](https://github.com/jwoglom/faketandem), the Tandem pump emulator. It runs twice every night on a
-self-hosted Mac, from 2am Eastern in Trio and from 6am in Loop, each for as long as the runner's 4-hour job limit
-allows, and for as long as asked (an hour by default) when started by hand.
-- **Build:** nightscout/Trio `feat/tandem-closed-beta`, or LoopKit/LoopWorkspace `feat/tandem-closed-beta` for Loop,
+[faketandem](https://github.com/jwoglom/faketandem), the Tandem pump emulator. It runs every night on a
+self-hosted Mac, from 2am Eastern in Trio, for as long as the runner's 4-hour job limit allows, and for as long as
+asked (an hour by default) when started by hand. The 6am Loop nightly is paused while LoopWorkspace's closed-beta
+branch lags TandemKit `dev`'s LoopKit API; `stress-sim-nightly.yml` says how to turn it back on.
+- **Build:** nightscout/Trio `feat/tandem`, or LoopKit/LoopWorkspace `feat/tandem-closed-beta` for Loop,
   with its TandemKit submodule moved to TandemKit `dev`, built with the virtual pump and ThreadSanitizer.
 - **Chaos:** seeded pump-side events, link faults, app kills and UI noise. Every round ends with a check that the
   driver reconnected and still answers the pump.
@@ -93,7 +94,7 @@ settings work too.
 
 | Workflow | Runs on | What |
 |---|---|---|
-| `stress-sim-nightly.yml` | 02:00 and 06:00 America/New_York every night | A build (up to 120 minutes), then stress until 20 minutes before the runner's 4-hour limit. |
+| `stress-sim-nightly.yml` | 02:00 America/New_York every night (06:00 Loop paused) | A build (up to 120 minutes), then stress until 20 minutes before the runner's 4-hour limit. |
 | `stress-sim-manual.yml` | by hand (`workflow_dispatch`) | A build (`build_minutes`, 120 by default), then `minutes` of stress (60 by default), with inputs for the TandemKit ref, seed, intensity and chaos mix. |
 | `stress-sim-job.yml` | called by the two above | The job itself, on `[self-hosted, macOS, worker]`: a Build step, then a Stress step if the build finished. Files issues for findings and build breaks. |
 | `tests.yml` | `ubuntu-latest`, every push and PR | Unit tests, including one against a live faketandem. |

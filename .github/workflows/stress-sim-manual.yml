@@ -21,7 +21,7 @@ on:
       trio:
         description: "Trio branch spec (host trio)"
         type: string
-        default: "nightscout/Trio:feat/tandem-closed-beta"
+        default: "nightscout/Trio:feat/tandem"
       loop:
         description: "LoopWorkspace branch spec (host loop)"
         type: string
