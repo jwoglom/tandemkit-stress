@@ -214,43 +214,58 @@ class Client:
 # ---------------- websocket control -----------------
 
 class ControlSocket:
-    """The websocket commands that have no HTTP route: pairing code, long-term key, pump-side disconnect."""
+    """The websocket commands that have no HTTP route: pairing code, long-term key, pump-side disconnect.
+
+    Each command opens its own socket and closes it when done. faketandem sends every event to every websocket
+    client, so a socket held open and read only while waiting for a reply fills up over a long run, and an older
+    faketandem then blocked its emulator writing to it (#18, #26)."""
 
     def __init__(self, ws_url: str, timeout: float = 10.0):
-        import websocket  # websocket-client
-        self._ws = websocket.create_connection(ws_url, timeout=timeout)
+        self.ws_url = ws_url
         self.timeout = timeout
 
     def close(self) -> None:
+        pass
+
+    def _command(self, command: str, await_type: str | None = None, **params) -> dict:
+        import websocket  # websocket-client
         try:
-            self._ws.close()
-        except Exception:  # noqa: BLE001 - closing a dead socket is not an error worth surfacing
-            pass
+            ws = websocket.create_connection(self.ws_url, timeout=self.timeout)
+        except Exception as e:  # noqa: BLE001 - any connect failure is the same harness error
+            raise HarnessError(f"faketandem websocket: could not connect to {self.ws_url}: {e}") from None
+        try:
+            ws.send(json.dumps({"command": command, **params}))
+            if await_type is None:
+                return {}
+            deadline = time.time() + self.timeout
+            while time.time() < deadline:
+                try:
+                    msg = json.loads(ws.recv())
+                except websocket.WebSocketTimeoutException:
+                    break
+                if msg.get("type") == await_type:
+                    return msg
+            raise HarnessError(f"faketandem websocket: no {await_type} message within {self.timeout}s")
+        finally:
+            try:
+                ws.close()
+            except Exception:  # noqa: BLE001 - closing a dead socket is not an error worth surfacing
+                pass
 
     def send(self, command: str, **params) -> None:
-        self._ws.send(json.dumps({"command": command, **params}))
-
-    def _await(self, msg_type: str) -> dict:
-        deadline = time.time() + self.timeout
-        while time.time() < deadline:
-            msg = json.loads(self._ws.recv())
-            if msg.get("type") == msg_type:
-                return msg
-        raise HarnessError(f"faketandem websocket: no {msg_type} message within {self.timeout}s")
+        self._command(command, **params)
 
     def set_pairing_code(self, code: str) -> dict:
-        self.send("setPairingCode", pairingCode=code)
-        return self._await("pairing_state")
+        return self._command("setPairingCode", "pairing_state", pairingCode=code)
 
     def set_long_term_key(self, key: bytes) -> dict:
-        self.send("setLongTermKey", longTermKey=key.hex())
-        status = self._await("pairing_state")
+        status = self._command("setLongTermKey", "pairing_state", longTermKey=key.hex())
         if status.get("long_term_key") != key.hex():
             raise HarnessError("faketandem did not take the seeded long-term key")
         return status
 
     def disconnect_pump(self) -> None:
-        self.send("disconnectPump")
+        self._command("disconnectPump")
 
 
 # ---------------- the process -----------------
