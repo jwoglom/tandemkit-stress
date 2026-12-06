@@ -238,12 +238,38 @@ def error_response(ctx: ChaosContext) -> dict:
     return spec
 
 
+def _cuts_any_message(spec: dict) -> bool:
+    return spec.get("kind") in ("disconnect", "drop_fragment") and not spec.get("message") \
+        and not spec.get("characteristic")
+
+
+def _unstacked(ctx: ChaosContext, spec: dict, scope: dict) -> dict:
+    """Scopes an unscoped link fault to status reads when another is armed or no central is authenticated.
+
+    Unscoped, it hits whatever comes next, and while the driver reconnects that is a JPAKE round. Stacked ones cut
+    three handshakes in a row, TandemKit's pairing-problem stop, which waits minutes for the host's next command
+    (#4)."""
+    if not _cuts_any_message(spec):
+        return spec
+    try:
+        stacked = any(_cuts_any_message(f) for f in ctx.pump.faults())
+        stacked = stacked or not ctx.pump.snapshot()["auth"]["authenticated"]
+    except (HarnessError, KeyError, TypeError):
+        stacked = True
+    return {**spec, **scope, "scoped_because": "another unscoped link fault or no session"} if stacked else spec
+
+
+def _arm(ctx: ChaosContext, spec: dict) -> dict:
+    ctx.pump.arm_fault({k: v for k, v in spec.items() if k != "scoped_because"})
+    return spec
+
+
 def disconnect_mid_response(ctx: ChaosContext) -> dict:
     spec = {"kind": "disconnect", "after": "partial_response", "fragments_sent": 1}
+    fallback = ctx.rng.choice(READ_REQUESTS)
     if ctx.rng.random() < 0.5:
-        spec["message"] = ctx.rng.choice(READ_REQUESTS)
-    ctx.pump.arm_fault(spec)
-    return spec
+        spec["message"] = fallback
+    return _arm(ctx, _unstacked(ctx, spec, {"message": fallback}))
 
 
 def disconnect_after_request(ctx: ChaosContext) -> dict:
@@ -254,8 +280,7 @@ def disconnect_after_request(ctx: ChaosContext) -> dict:
 
 def drop_fragment(ctx: ChaosContext) -> dict:
     spec = {"kind": "drop_fragment", "every_nth": ctx.rng.choice([2, 3, 4]), "count": ctx.rng.randint(1, 3)}
-    ctx.pump.arm_fault(spec)
-    return spec
+    return _arm(ctx, _unstacked(ctx, spec, {"characteristic": "CurrentStatus"}))
 
 
 def radio_flap(ctx: ChaosContext) -> dict:

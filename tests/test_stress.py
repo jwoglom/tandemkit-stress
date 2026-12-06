@@ -278,11 +278,20 @@ class FakePump:
     def __init__(self, connected: bool = True):
         self.connected = connected
         self.calls: list[tuple] = []
-        self.state = {"bolus": {"active": False}, "basal": {"suspended": False, "temp_active": False}}
+        self.armed: list[dict] = []
+        self.state = {"bolus": {"active": False}, "basal": {"suspended": False, "temp_active": False},
+                      "auth": {"authenticated": connected}}
+
+    def faults(self):
+        return list(self.armed)
 
     def __getattr__(self, name):
         def call(*a, **k):
             self.calls.append((name, a, k))
+            if name == "arm_fault" and a[0].get("kind") not in ("radio_on", "radio_off"):
+                self.armed.append(a[0])
+            if name == "clear_faults":
+                self.armed.clear()
             if name == "qualifying_event" and not self.connected:
                 raise HarnessError("faketandem POST /api/state/qualifyingevent -> 409: no notifier")
             if name == "suspend":
@@ -363,12 +372,87 @@ class Chaos(unittest.TestCase):
         with self.assertRaises(HarnessError):
             C.Chaos(C.ChaosContext(random.Random(1), FakePump(), FakeControl()), categories={"ui"})
 
+    def test_unscoped_link_faults_never_stack(self):
+        pump = FakePump()
+        ctx = C.ChaosContext(random.Random(5), pump, FakeControl())
+        ch = C.Chaos(ctx, actions=[C.Action("disconnect_mid_response", "link", 1, C.disconnect_mid_response),
+                                   C.Action("drop_fragment", "link", 1, C.drop_fragment)])
+        for _ in range(60):
+            ch.step()
+            self.assertLessEqual(sum(C._cuts_any_message(f) for f in pump.armed), 1)
+        self.assertTrue(any(C._cuts_any_message(f) for f in pump.armed))
+        for f in pump.armed:
+            self.assertNotIn("scoped_because", f)
+
+    def test_without_a_session_link_faults_are_scoped_to_status_reads(self):
+        pump = FakePump(connected=False)
+        ctx = C.ChaosContext(random.Random(5), pump, FakeControl())
+        ch = C.Chaos(ctx, actions=[C.Action("disconnect_mid_response", "link", 1, C.disconnect_mid_response),
+                                   C.Action("drop_fragment", "link", 1, C.drop_fragment)])
+        recs = [ch.step()[-1] for _ in range(20)]
+        self.assertFalse(any(C._cuts_any_message(f) for f in pump.armed))
+        self.assertTrue(all(f.get("message") in C.READ_REQUESTS or f.get("characteristic") == "CurrentStatus"
+                            for f in pump.armed))
+        self.assertTrue(any("scoped_because" in r["params"] for r in recs))
+
     def test_ui_actions_follow_the_host_app(self):
         def ui_actions(host):
             ctx = C.ChaosContext(random.Random(1), FakePump(), FakeControl(), ui=object(), host=host)
             return {a.name for a in C.Chaos(ctx, categories={"ui"}).actions}
         self.assertEqual(ui_actions("trio"), {"ui_pump_settings", "ui_tab_hop"})
         self.assertEqual(ui_actions("loop"), {"ui_loop_pump_settings", "ui_chart_hop"})
+
+
+class ControlSocketPerCommand(unittest.TestCase):
+    """faketandem sends every event to every websocket; a held-open socket nobody reads fills up (#18, #26)."""
+
+    def _fake_websocket(self, replies):
+        import types
+        opened = []
+
+        class FakeWS:
+            def __init__(self):
+                self.sent, self.closed, self.inbox = [], False, list(replies)
+                opened.append(self)
+
+            def send(self, data):
+                self.sent.append(json.loads(data))
+
+            def recv(self):
+                if not self.inbox:
+                    raise mod.WebSocketTimeoutException("timed out")
+                return json.dumps(self.inbox.pop(0))
+
+            def close(self):
+                self.closed = True
+
+        mod = types.ModuleType("websocket")
+        mod.WebSocketTimeoutException = type("WebSocketTimeoutException", (Exception,), {})
+        mod.create_connection = lambda url, timeout: FakeWS()
+        return mod, opened
+
+    def test_each_command_opens_and_closes_its_own_socket(self):
+        from unittest import mock
+        from tkstress.faketandem import ControlSocket
+        mod, opened = self._fake_websocket([{"connected": False}, {"type": "write"},
+                                            {"type": "pairing_state", "pairing_code": "123456"}])
+        with mock.patch.dict("sys.modules", {"websocket": mod}):
+            ctl = ControlSocket("ws://127.0.0.1:1/ws", timeout=2)
+            self.assertEqual(ctl.set_pairing_code("123456")["pairing_code"], "123456")
+            ctl.disconnect_pump()
+        self.assertEqual(len(opened), 2)
+        self.assertTrue(all(ws.closed for ws in opened))
+        self.assertEqual(opened[0].sent, [{"command": "setPairingCode", "pairingCode": "123456"}])
+        self.assertEqual(opened[1].sent, [{"command": "disconnectPump"}])
+
+    def test_no_reply_is_a_harness_error_and_still_closes(self):
+        from unittest import mock
+        from tkstress.faketandem import ControlSocket
+        mod, opened = self._fake_websocket([{"connected": False}])
+        with mock.patch.dict("sys.modules", {"websocket": mod}):
+            with self.assertRaises(HarnessError):
+                ControlSocket("ws://127.0.0.1:1/ws", timeout=2).set_long_term_key(b"\x01" * 32)
+        self.assertTrue(opened[0].closed)
 
 
 class Issues(unittest.TestCase):
@@ -1004,6 +1088,12 @@ class LiveFaketandem(unittest.TestCase):
             self.assertTrue(snap["auth"]["long_term_key_present"])
             pump.client.arm_fault({"kind": "drop_response", "message": "CurrentBasalStatusRequest"})
             self.assertEqual(len(pump.client.faults()), 1)
+            # the scopes chaos falls back to when an unscoped link fault would stack
+            pump.client.arm_fault({"kind": "drop_fragment", "every_nth": 2, "count": 1,
+                                   "characteristic": "CurrentStatus"})
+            pump.client.arm_fault({"kind": "disconnect", "after": "partial_response", "fragments_sent": 1,
+                                   "message": "InsulinStatusRequest"})
+            self.assertEqual(len(pump.client.faults()), 3)
             pump.client.clear_faults()
             self.assertEqual(pump.client.faults(), [])
             ok, st = recovery.wait_for_session(pump.client, timeout=1, poll=0.2)
