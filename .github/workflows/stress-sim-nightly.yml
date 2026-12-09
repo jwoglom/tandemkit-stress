@@ -1,4 +1,4 @@
-# The simulator stress job (stress-sim-job.yml) at 02:00 New York time in Trio (nightscout/Trio feat/tandem), and at
+# The simulator stress job (stress-sim-job.yml) at 02:00 New York time in Trio (nightscout/Trio dev), and at
 # 06:00 in Loop (LoopKit/LoopWorkspace feat/tandem-closed-beta) while that schedule is on: a build with TandemKit dev and
 # ThreadSanitizer, then stress at cycling intensity until 20 minutes before the runner's 4-hour limit, issues filed for
 # findings. A job that starts late (the runner was busy) is cut by the same limit; the second waits for the first in

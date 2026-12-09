@@ -1,7 +1,7 @@
 """`tandemkit-stress build` and `tandemkit-stress run`: Trio (or, with --host loop, Loop) on the iOS Simulator against
 faketandem, with chaos.
 
-    ./tandemkit-stress run                          # build closed-beta Trio + TandemKit dev, then 60 min of stress
+    ./tandemkit-stress run                          # build Trio dev + TandemKit dev, then 60 min of stress
     ./tandemkit-stress run --host loop              # the same in Loop: LoopKit/LoopWorkspace feat/tandem-closed-beta
     ./tandemkit-stress run --minutes 200            # about what each nightly job gets
     ./tandemkit-stress run --minutes 20 --seed 42 --intensity high

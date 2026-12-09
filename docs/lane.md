@@ -9,7 +9,7 @@ ending in a check that the driver came back. The build is a stage of its own (`b
 stress clock starts at the first round: neither the build nor the simulator setup counts against `--minutes`. Only simulated devices are involved.
 
 ```
-./tandemkit-stress run                                     # build closed-beta Trio + TandemKit dev, then 60 min of stress
+./tandemkit-stress run                                     # build Trio dev + TandemKit dev, then 60 min of stress
 ./tandemkit-stress run --host loop                         # the same in Loop (LoopKit/LoopWorkspace feat/tandem-closed-beta)
 ./tandemkit-stress run --minutes 200                       # about what each nightly job gets
 ./tandemkit-stress run --minutes 200 --file-issues         # the same by hand, filing through your `gh` login

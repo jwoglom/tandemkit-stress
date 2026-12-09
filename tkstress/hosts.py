@@ -24,7 +24,7 @@ class Host:
 
 TANDEM_LOGS = ("Documents/tandem/tandem_log.txt", "Documents/tandem/tandem_log_prev.txt")
 
-TRIO = Host("trio", "Trio", "Trio", "nightscout/Trio:feat/tandem", "Glucose Simulator",
+TRIO = Host("trio", "Trio", "Trio", "nightscout/Trio:dev", "Glucose Simulator",
             (*TANDEM_LOGS, "Documents/logs/log.txt", "Documents/logs/log_prev.txt"))
 LOOP = Host("loop", "Loop", "LoopWorkspace", "LoopKit/LoopWorkspace:feat/tandem-closed-beta", "CGM Simulator",
             TANDEM_LOGS)
