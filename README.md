@@ -9,7 +9,7 @@ The one lane built so far runs the driver inside Trio, or inside Loop with `--ho
 self-hosted Mac, from 2am Eastern in Trio, for as long as the runner's 4-hour job limit allows, and for as long as
 asked (an hour by default) when started by hand. The 6am Loop nightly is paused while LoopWorkspace's closed-beta
 branch lags TandemKit `dev`'s LoopKit API; `stress-sim-nightly.yml` says how to turn it back on.
-- **Build:** nightscout/Trio `feat/tandem`, or LoopKit/LoopWorkspace `feat/tandem-closed-beta` for Loop,
+- **Build:** nightscout/Trio `dev`, or LoopKit/LoopWorkspace `feat/tandem-closed-beta` for Loop,
   with its TandemKit submodule moved to TandemKit `dev`, built with the virtual pump and ThreadSanitizer.
 - **Chaos:** seeded pump-side events, link faults, app kills and UI noise. Every round ends with a check that the
   driver reconnected and still answers the pump.

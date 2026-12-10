@@ -1,7 +1,7 @@
 """Put a freshly installed Trio or Loop into the state the stress lane starts from, with no UI: a Tandem pump already
 paired with faketandem, closed loop on, the app's simulated CGM.
 
-Facts about Trio (nightscout/Trio feat/tandem) this relies on:
+Facts about Trio (nightscout/Trio dev) this relies on:
   * The pump manager is restored from Documents/PumpManagerState.plist, a plist of
     {"managerIdentifier": <the manager's pluginIdentifier>, "state": <its rawState>}
     (Trio/Sources/APS/DeviceDataManager.swift `rawPumpManager`, PersistedProperty, PumpManagerExtensions.swift).

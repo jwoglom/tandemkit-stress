@@ -1,4 +1,4 @@
-# The simulator stress job: Trio (nightscout/Trio feat/tandem), or with host loop Loop (LoopKit/LoopWorkspace
+# The simulator stress job: Trio (nightscout/Trio dev), or with host loop Loop (LoopKit/LoopWorkspace
 # feat/tandem-closed-beta), with its TandemKit submodule moved to TandemKit dev, built with the virtual pump and
 # ThreadSanitizer, on the iOS Simulator against faketandem, while `tandemkit-stress run` injects pump-side events, link
 # faults and app kills (docs/lane.md). Findings become issues in this repository: one per fingerprint, a repeat
@@ -30,7 +30,7 @@ on:
         default: trio
       trio:
         type: string
-        default: "nightscout/Trio:feat/tandem"
+        default: "nightscout/Trio:dev"
       loop:
         type: string
         default: "LoopKit/LoopWorkspace:feat/tandem-closed-beta"
@@ -79,7 +79,7 @@ jobs:
     env:
       # Inputs reach scripts only through env, never interpolated into them.
       IN_HOST: ${{ inputs.host || 'trio' }}
-      IN_TRIO: ${{ inputs.trio || 'nightscout/Trio:feat/tandem' }}
+      IN_TRIO: ${{ inputs.trio || 'nightscout/Trio:dev' }}
       IN_LOOP: ${{ inputs.loop || 'LoopKit/LoopWorkspace:feat/tandem-closed-beta' }}
       IN_TANDEMKIT: ${{ inputs.tandemkit || 'dev' }}
       IN_FAKETANDEM_REF: ${{ inputs.faketandem_ref }}
