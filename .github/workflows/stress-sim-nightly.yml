@@ -1,8 +1,8 @@
 # The simulator stress job (stress-sim-job.yml) at 02:00 New York time in Trio (nightscout/Trio dev), and at
-# 06:00 in Loop (LoopKit/LoopWorkspace feat/tandem-closed-beta) while that schedule is on: a build with TandemKit dev and
-# ThreadSanitizer, then stress at cycling intensity until 20 minutes before the runner's 4-hour limit, issues filed for
-# findings. A job that starts late (the runner was busy) is cut by the same limit; the second waits for the first in
-# the concurrency group.
+# 06:00 in Loop (LoopKit/LoopWorkspace feat/tandem-closed-beta) while that schedule is on: a build with TandemKit
+# (trio in Trio, dev in Loop) and ThreadSanitizer, then stress at cycling intensity until 20 minutes before the
+# runner's 4-hour limit, issues filed for findings. A job that starts late (the runner was busy) is cut by the same
+# limit; the second waits for the first in the concurrency group.
 name: Stress nightly
 
 on:
@@ -31,6 +31,8 @@ jobs:
       minutes: 240
       build_minutes: 120
       host: ${{ github.event.schedule == '0 6 * * *' && 'loop' || 'trio' }}
+      # Trio dev's LoopKit has the async pump delegate, which TandemKit has on trio but not yet on dev.
+      tandemkit: ${{ github.event.schedule == '0 6 * * *' && 'dev' || 'trio' }}
     secrets:
       TRIO_E2E_APP_ID: ${{ secrets.TRIO_E2E_APP_ID }}
       TRIO_E2E_APP_KEY: ${{ secrets.TRIO_E2E_APP_KEY }}
