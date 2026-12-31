@@ -10,7 +10,8 @@ self-hosted Mac, from 2am Eastern in Trio, for as long as the runner's 4-hour jo
 asked (an hour by default) when started by hand. The 6am Loop nightly is paused while LoopWorkspace's closed-beta
 branch lags TandemKit `dev`'s LoopKit API; `stress-sim-nightly.yml` says how to turn it back on.
 - **Build:** nightscout/Trio `dev`, or LoopKit/LoopWorkspace `feat/tandem-closed-beta` for Loop,
-  with its TandemKit submodule moved to TandemKit `dev`, built with the virtual pump and ThreadSanitizer.
+  with its TandemKit submodule moved to TandemKit `dev`, built with the virtual pump and ThreadSanitizer. The Trio
+  nightly uses TandemKit `trio` until `dev` has LoopKit's async pump delegate; pass `--tandemkit trio` for the same.
 - **Chaos:** seeded pump-side events, link faults, app kills and UI noise. Every round ends with a check that the
   driver reconnected and still answers the pump.
 
